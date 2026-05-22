@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Galaxy Sandbox</title>
+    <style>
+        /* Reset and Base Styles */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #03030c;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        
+        /* Fullscreen WebGL Container */
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+        
+        /* Sleek Aesthetic UI Overlay */
+        .ui-overlay {
+            position: absolute;
+            top: 30px;
+            left: 30px;
+            z-index: 10;
+            pointer-events: none;
+        }
+        h1 {
+            color: #ffffff;
+            font-size: 1.4rem;
+            font-weight: 300;
+            letter-spacing: 0.4em;
+            text-transform: uppercase;
+            text-shadow: 0 0 8px rgba(0, 255, 255, 0.6), 0 0 20px rgba(255, 0, 255, 0.4);
+            margin-bottom: 6px;
+        }
+        p {
+            color: #6a6a8a;
+            font-size: 0.75rem;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- UI View layer -->
+    <div class="ui-overlay">
+        <h1>Cosmic Neon</h1>
+        <p>Touch & Drag to Explore</p>
+    </div>
+
+    <!-- WebGL Canvas Anchor -->
+    <div id="canvas-container"></div>
+
+    <!-- Production CDNs for Three.js and Touch/Mouse Orbit Controls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <script>
+        // --- Initialize Core WebGL Scene ---
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        
+        // Deep space cosmic fog to softly fade out distant stars
+        scene.fog = new THREE.FogExp2('#03030c', 0.035);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(0, 18, 25);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        container.appendChild(renderer.domElement);
+
+        // --- Fluid Camera Controls (Optimized for Mobile Touch Gestures) ---
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxDistance = 45;
+        controls.minDistance = 6;
+
+        // --- Galaxy Mathematical Rules Configuration ---
+        const config = {
+            count: 140000,        // Total star particles
+            size: 0.016,          // Individual particle scale
+            radius: 18,           // Maximum galaxy width tracking
+            branches: 3,          // Amount of spiral arms
+            spin: 1.2,            // Arm curvature twist strength
+            randomness: 0.45,     // Outer scattering spray offset
+            power: 4.0,           // Clustering intensity factor towards the center
+            colorCore: '#ff007f', // Cyber Neon Pink
+            colorOuter: '#00f3ff' // Cosmic Electric Cyan
+        };
+
+        const geometry = new THREE.BufferGeometry();
+        const positions = new Float32Array(config.count * 3);
+        const colors = new Float32Array(config.count * 3);
+
+        const coreColor = new THREE.Color(config.colorCore);
+        const outerColor = new THREE.Color(config.colorOuter);
+
+        // --- Structural Star Math Calculations ---
+        for(let i = 0; i < config.count; i++) {
+            const i3 = i * 3;
+            
+            const radius = Math.random() * config.radius;
+            const spinAngle = radius * config.spin;
+            const branchAngle = ((i % config.branches) / config.branches) * Math.PI * 2;
+
+            // Exponential distribution algorithm for tight stellar core densities
+            const randomX = Math.pow(Math.random(), config.power) * (Math.random() < 0.5 ? 1 : -1) * config.randomness * radius;
+            const randomY = Math.pow(Math.random(), config.power) * (Math.random() < 0.5 ? 1 : -1) * config.randomness * radius;
+            const randomZ = Math.pow(Math.random(), config.power) * (Math.random() < 0.5 ? 1 : -1) * config.randomness * radius;
+
+            positions[i3]     = Math.cos(branchAngle + spinAngle) * radius + randomX;
+            positions[i3 + 1] = randomY; 
+            positions[i3 + 2] = Math.sin(branchAngle + spinAngle) * radius + randomZ;
+
+            // Color interpolation math scaling outwards from the bright core
+            const mixedColor = coreColor.clone();
+            mixedColor.lerp(outerColor, radius / config.radius);
+
+            colors[i3]     = mixedColor.r;
+            colors[i3 + 1] = mixedColor.g;
+            colors[i3 + 2] = mixedColor.b;
+        }
+
+        geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+        // --- Procedural Canvas Soft-Glow Particle System ---
+        const createGlowTexture = () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = 16;
+            canvas.height = 16;
+            const ctx = canvas.getContext('2d');
+            const gradient = ctx.createRadialGradient(8, 8, 0, 8, 8, 8);
+            gradient.addColorStop(0, 'rgba(255,255,255,1)');
+            gradient.addColorStop(0.2, 'rgba(240,255,255,0.8)');
+            gradient.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, 16, 16);
+            return new THREE.CanvasTexture(canvas);
+        };
+
+        const material = new THREE.PointsMaterial({
+            size: config.size,
+            sizeAttenuation: true,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending, // Forces colors to bleed and intensify beautifully
+            vertexColors: true,
+            map: createGlowTexture(),
+            transparent: true
+        });
+
+        const galaxy = new THREE.Points(geometry, material);
+        scene.add(galaxy);
+
+        // --- Real-time Animation Core loop ---
+        const clock = new THREE.Clock();
+
+        const tick = () => {
+            const elapsedTime = clock.getElapsedTime();
+
+            // Continuous micro orbital speed calculation
+            galaxy.rotation.y = elapsedTime * 0.025;
+
+            controls.update();
+            renderer.render(scene, camera);
+            window.requestAnimationFrame(tick);
+        };
+
+        tick();
+
+        // --- Fluid Viewport / Layout Adaptation Rule ---
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        });
+    </script>
+</body>
+</html>
